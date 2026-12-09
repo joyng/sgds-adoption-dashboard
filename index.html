@@ -235,13 +235,13 @@ function renderKPIs(d) {
       <div class="kpi-sub">${sgdsAnyPctSites}% of sites · ${pct(m.sgds_any_pv_pct)} of page views</div></div>
     <div class="kpi"><div class="kpi-label">SGDS components <span style="font-size:10px;color:var(--muted);font-weight:400">(excluding masthead)</span></div>
       <div class="kpi-value green">${sgdsComp.sites}</div>
-      <div class="kpi-sub">${pct(sgdsComp.pct_sites)}% of sites · ${pct(sgdsComp.pct_pv)} of page views</div></div>
+      <div class="kpi-sub">${sgdsComp.pct_sites}% of sites · ${sgdsComp.pct_pv}% of page views</div></div>
     <div class="kpi"><div class="kpi-label">Isomer (OGP)</div>
       <div class="kpi-value amber">${isomer.sites}</div>
-      <div class="kpi-sub">${pct(isomer.pct_sites)}% of sites, ${pct(isomer.pct_pv)} PV</div></div>
+      <div class="kpi-sub">${isomer.pct_sites}% of sites · ${isomer.pct_pv}% of page views</div></div>
     <div class="kpi"><div class="kpi-label">No SGDS (other/custom)</div>
       <div class="kpi-value" style="color:var(--red)">${other.sites}</div>
-      <div class="kpi-sub">${pct(other.pct_pv)} of page views</div></div>
+      <div class="kpi-sub">${other.pct_sites}% of sites · ${other.pct_pv}% of page views</div></div>
     <div class="kpi"><div class="kpi-label">Internal GovTech DS</div>
       <div class="kpi-value" style="color:var(--purple)">${d.internal_ds.length}</div>
       <div class="kpi-sub">sites using Flagship, GatherSG, DXD, etc.</div></div>
