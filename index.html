@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SGDS Adoption Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #242837;
+    --border: #2e3347; --text: #e4e6ef; --muted: #8b8fa3;
+    --accent: #6366f1; --accent2: #818cf8;
+    --green: #22c55e; --green-bg: rgba(34,197,94,.12);
+    --blue: #3b82f6; --blue-bg: rgba(59,130,246,.12);
+    --amber: #f59e0b; --amber-bg: rgba(245,158,11,.12);
+    --red: #ef4444; --purple: #a855f7;
+    --sgds-primary: #6366f1; --sgds-masthead: #3b82f6;
+    --sgds-trace: #818cf8; --isomer: #f59e0b;
+    --no-sgds: #ef4444; --inconclusive: #6b7280;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5; }
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+  
+  /* Header */
+  .header { display: flex; align-items: baseline; gap: 16px; margin-bottom: 8px; flex-wrap: wrap; }
+  .header h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+  .header h1 span { color: var(--accent); }
+  .meta { color: var(--muted); font-size: 13px; display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
+  .meta strong { color: var(--text); }
+  .run-selector { background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 4px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+
+  /* KPI cards */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; }
+  .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .kpi-value { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .kpi-value.accent { color: var(--accent); }
+  .kpi-value.green { color: var(--green); }
+  .kpi-value.blue { color: var(--blue); }
+  .kpi-value.amber { color: var(--amber); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 2px; margin-bottom: 20px; background: var(--surface); border-radius: 8px; padding: 3px; border: 1px solid var(--border); overflow-x: auto; }
+  .tab { padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--muted);
+    white-space: nowrap; transition: all .15s; border: none; background: none; }
+  .tab:hover { color: var(--text); background: var(--surface2); }
+  .tab.active { color: var(--text); background: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Charts */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+  .chart-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+  .chart-wrap { position: relative; height: 280px; }
+
+  /* Tables */
+  .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; overflow-x: auto; }
+  .table-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; color: var(--muted); font-weight: 500; font-size: 11px;
+    text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
+  th.r, td.r { text-align: right; }
+  td { padding: 7px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:hover td { background: var(--surface2); }
+  a { color: var(--accent2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Badges */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+  .badge-sgds { background: rgba(99,102,241,.15); color: var(--accent2); }
+  .badge-masthead { background: var(--blue-bg); color: var(--blue); }
+  .badge-isomer { background: var(--amber-bg); color: var(--amber); }
+  .badge-none { background: rgba(239,68,68,.12); color: var(--red); }
+  .badge-trace { background: rgba(129,140,248,.12); color: var(--accent2); }
+  .badge-other { background: rgba(107,114,128,.15); color: var(--muted); }
+
+  /* Search */
+  .search-bar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .search-bar input, .search-bar select { background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; border-radius: 6px; font-size: 13px; }
+  .search-bar input { flex: 1; min-width: 200px; }
+  .search-bar select { min-width: 160px; }
+  .scroll-table { max-height: 600px; overflow-y: auto; }
+  .count-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+
+  /* Footer */
+  .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1><span>SGDS</span> Adoption Dashboard</h1>
+    <select class="run-selector" id="runSelect"></select>
+  </div>
+  <div class="meta" id="meta"></div>
+
+  <div class="kpi-row" id="kpis"></div>
+
+  <div class="tabs" id="tabBar"></div>
+  
+  <div class="tab-panel active" id="panel-overview">
+    <div class="chart-grid">
+      <div class="chart-card"><h3>SGDS adoption by sites</h3><div class="chart-wrap"><canvas id="chartStatus"></canvas></div></div>
+      <div class="chart-card"><h3>SGDS adoption by page views</h3><div class="chart-wrap"><canvas id="chartStatusPV"></canvas></div></div>
+      <div class="chart-card"><h3>SGDS component flavours</h3><div class="chart-wrap"><canvas id="chartFlavour"></canvas></div></div>
+      <div class="chart-card"><h3>Competitor design systems (non-SGDS sites)</h3><div class="chart-wrap"><canvas id="chartDS"></canvas></div></div>
+    </div>
+    <div class="table-card"><h3>Top 25 SGDS component sites by traffic</h3>
+      <table><thead><tr><th>Agency</th><th>Website</th><th class="r">Page views</th><th>Flavour</th></tr></thead>
+      <tbody id="tbTopSGDS"></tbody></table>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-competitors">
+    <div class="chart-grid">
+      <div class="chart-card"><h3>Competitor design systems — site count</h3><div class="chart-wrap"><canvas id="chartDSbar"></canvas></div></div>
+      <div class="chart-card"><h3>Competitor design systems — page views</h3><div class="chart-wrap"><canvas id="chartDSpv"></canvas></div></div>
+    </div>
+    <div class="table-card"><h3>All competitor / alternative design systems</h3>
+      <table><thead><tr><th>Design system</th><th class="r">Sites</th><th class="r">% of non-SGDS</th><th class="r">Page views</th><th class="r">% PV</th></tr></thead>
+      <tbody id="tbDS"></tbody></table>
+    </div>
+    <div class="table-card"><h3>GovTech internal / alternative design systems</h3>
+      <table><thead><tr><th>Agency</th><th>Website</th><th class="r">Page views</th><th>Design system</th><th>SGDS status</th></tr></thead>
+      <tbody id="tbInternal"></tbody></table>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-prospects">
+    <div class="table-card"><h3>Top non-SGDS, non-Isomer sites by traffic — conversion prospects</h3>
+      <table><thead><tr><th>Agency</th><th>Website</th><th class="r">Page views</th><th>Current design system</th></tr></thead>
+      <tbody id="tbProspects"></tbody></table>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-agencies">
+    <div class="table-card"><h3>SGDS adoption by agency</h3>
+      <div class="scroll-table">
+      <table><thead><tr><th>Agency</th><th class="r">Total</th><th class="r">Components</th><th class="r">Masthead</th><th class="r">Isomer</th><th class="r">Other</th><th class="r">Page views</th></tr></thead>
+      <tbody id="tbAgencies"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-sites">
+    <div class="table-card">
+      <h3>All sites</h3>
+      <div class="search-bar">
+        <input type="text" id="siteSearch" placeholder="Search by name, URL, or agency...">
+        <select id="statusFilter"><option value="">All statuses</option></select>
+        <select id="dsFilter"><option value="">All design systems</option></select>
+      </div>
+      <div class="count-label" id="siteCount"></div>
+      <div class="scroll-table">
+      <table><thead><tr><th>Agency</th><th>Website</th><th>Status</th><th>Design system</th><th class="r">Page views</th></tr></thead>
+      <tbody id="tbSites"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    SGDS Adoption Dashboard · Data from WOGAA · Scan powered by <a href="https://github.com/joyng/sgds-adoption-dashboard">sgds-adoption-scan</a>
+  </div>
+</div>
+
+<script>
+const BADGE_MAP = {
+  'SGDS components': 'badge-sgds', 'SGDS masthead only': 'badge-masthead',
+  'SGDS trace (icons/tokens only)': 'badge-trace', 'No SGDS - Isomer (OGP)': 'badge-isomer',
+  'No SGDS - other/custom': 'badge-none', 'Inconclusive (blocked/login)': 'badge-other', 'Unreachable': 'badge-other'
+};
+const SHORT_STATUS = {
+  'SGDS components': 'Components', 'SGDS masthead only': 'Masthead only',
+  'SGDS trace (icons/tokens only)': 'Trace', 'No SGDS - Isomer (OGP)': 'Isomer (OGP)',
+  'No SGDS - other/custom': 'Other/custom', 'Inconclusive (blocked/login)': 'Inconclusive', 'Unreachable': 'Unreachable'
+};
+const STATUS_COLORS = ['#6366f1','#3b82f6','#818cf8','#f59e0b','#ef4444','#6b7280','#4b5563'];
+
+function fmt(n) { return n.toLocaleString(); }
+function pct(n) { return n.toFixed(1) + '%'; }
+function badge(status) { return `<span class="badge ${BADGE_MAP[status]||'badge-other'}">${SHORT_STATUS[status]||status}</span>`; }
+function link(url) { const short = url.replace(/^https?:\/\//, '').replace(/\/$/, ''); return `<a href="${url}" target="_blank">${short}</a>`; }
+
+const TABS = [
+  {id:'overview', label:'Overview'},
+  {id:'competitors', label:'Competitors'},
+  {id:'prospects', label:'Prospects'},
+  {id:'agencies', label:'Agencies'},
+  {id:'sites', label:'All Sites'},
+];
+
+let data = null;
+let charts = {};
+
+function initTabs() {
+  const bar = document.getElementById('tabBar');
+  TABS.forEach((t, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (i === 0 ? ' active' : '');
+    btn.textContent = t.label;
+    btn.onclick = () => {
+      bar.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('panel-' + t.id).classList.add('active');
+    };
+    bar.appendChild(btn);
+  });
+}
+
+function renderKPIs(d) {
+  const m = d.meta;
+  document.getElementById('meta').innerHTML =
+    `<span>Run: <strong>${m.run_date}</strong></span>` +
+    `<span>Data: <strong>${m.data_period}</strong></span>` +
+    `<span><strong>${fmt(m.total_sites)}</strong> sites from <strong>${m.total_agencies}</strong> agencies</span>` +
+    `<span><strong>${fmt(m.total_page_views)}</strong> total page views</span>`;
+  
+  const sgdsComp = d.status_summary.find(s => s.status === 'SGDS components');
+  const sgdsMast = d.status_summary.find(s => s.status === 'SGDS masthead only');
+  const isomer = d.status_summary.find(s => s.status === 'No SGDS - Isomer (OGP)');
+  const other = d.status_summary.find(s => s.status === 'No SGDS - other/custom');
+  
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">SGDS (components + masthead)</div>
+      <div class="kpi-value accent">${m.sgds_any_sites}</div>
+      <div class="kpi-sub">${pct(m.sgds_any_pv_pct)} of page views</div></div>
+    <div class="kpi"><div class="kpi-label">SGDS components</div>
+      <div class="kpi-value green">${sgdsComp.sites}</div>
+      <div class="kpi-sub">${pct(sgdsComp.pct_pv)} of page views</div></div>
+    <div class="kpi"><div class="kpi-label">Isomer (OGP)</div>
+      <div class="kpi-value amber">${isomer.sites}</div>
+      <div class="kpi-sub">${pct(isomer.pct_sites)}% of sites, ${pct(isomer.pct_pv)} PV</div></div>
+    <div class="kpi"><div class="kpi-label">No SGDS (other/custom)</div>
+      <div class="kpi-value" style="color:var(--red)">${other.sites}</div>
+      <div class="kpi-sub">${pct(other.pct_pv)} of page views</div></div>
+    <div class="kpi"><div class="kpi-label">Internal GovTech DS</div>
+      <div class="kpi-value" style="color:var(--purple)">${d.internal_ds.length}</div>
+      <div class="kpi-sub">sites using Flagship, GatherSG, DXD, etc.</div></div>
+  `;
+}
+
+function renderCharts(d) {
+  Object.values(charts).forEach(c => c.destroy());
+  charts = {};
+  Chart.defaults.color = '#8b8fa3';
+  Chart.defaults.borderColor = '#2e3347';
+  
+  const labels = d.status_summary.map(s => SHORT_STATUS[s.status]);
+  charts.status = new Chart(document.getElementById('chartStatus'), {
+    type: 'doughnut', data: { labels, datasets: [{data: d.status_summary.map(s=>s.sites), backgroundColor: STATUS_COLORS, borderWidth: 0}] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: {boxWidth: 12, padding: 8, font:{size:11}} } } }
+  });
+  charts.statusPV = new Chart(document.getElementById('chartStatusPV'), {
+    type: 'doughnut', data: { labels, datasets: [{data: d.status_summary.map(s=>s.page_views), backgroundColor: STATUS_COLORS, borderWidth: 0}] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: {boxWidth: 12, padding: 8, font:{size:11}} } } }
+  });
+  
+  const fl = d.flavours.filter(f => f.flavour);
+  charts.flavour = new Chart(document.getElementById('chartFlavour'), {
+    type: 'doughnut', data: { labels: fl.map(f=>f.flavour), datasets: [{data: fl.map(f=>f.sites), backgroundColor: ['#6366f1','#3b82f6','#22c55e','#f59e0b','#ef4444','#a855f7','#ec4899'], borderWidth: 0}] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: {boxWidth: 12, padding: 8, font:{size:11}} } } }
+  });
+  
+  const topDS = d.design_systems.filter(d => d.design_system !== 'Isomer (OGP)').slice(0, 10);
+  charts.ds = new Chart(document.getElementById('chartDS'), {
+    type: 'bar', data: { labels: topDS.map(d => d.design_system.length > 25 ? d.design_system.slice(0,22)+'...' : d.design_system),
+      datasets: [{label:'Sites', data: topDS.map(d=>d.sites), backgroundColor: '#ef4444', borderRadius: 4}] },
+    options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend:{display:false} }, scales: { x:{grid:{display:false}} } }
+  });
+
+  // Competitor tab charts
+  const topDS2 = d.design_systems.filter(d => d.design_system !== 'Isomer (OGP)').slice(0, 12);
+  charts.dsBar = new Chart(document.getElementById('chartDSbar'), {
+    type: 'bar', data: { labels: topDS2.map(d => d.design_system.length > 22 ? d.design_system.slice(0,19)+'...' : d.design_system),
+      datasets: [{label:'Sites', data: topDS2.map(d=>d.sites), backgroundColor: '#ef4444', borderRadius: 4}] },
+    options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend:{display:false} }, scales: { x:{grid:{display:false}} } }
+  });
+  charts.dsPV = new Chart(document.getElementById('chartDSpv'), {
+    type: 'bar', data: { labels: topDS2.map(d => d.design_system.length > 22 ? d.design_system.slice(0,19)+'...' : d.design_system),
+      datasets: [{label:'Page views', data: topDS2.map(d=>d.page_views), backgroundColor: '#3b82f6', borderRadius: 4}] },
+    options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend:{display:false} }, scales: { x:{grid:{display:false}} } }
+  });
+}
+
+function renderTables(d) {
+  // Top SGDS
+  document.getElementById('tbTopSGDS').innerHTML = d.top_sgds.map(r =>
+    `<tr><td>${r.agency}</td><td>${link(r.url)}</td><td class="r">${fmt(r.page_views)}</td><td>${r.flavour}</td></tr>`
+  ).join('');
+  
+  // Design systems table
+  document.getElementById('tbDS').innerHTML = d.design_systems.map(r =>
+    `<tr><td>${r.design_system}</td><td class="r">${r.sites}</td><td class="r">${pct(r.pct_non_sgds)}</td><td class="r">${fmt(r.page_views)}</td><td class="r">${pct(r.pct_pv)}</td></tr>`
+  ).join('');
+  
+  // Internal DS
+  document.getElementById('tbInternal').innerHTML = d.internal_ds.map(r =>
+    `<tr><td>${r.agency}</td><td>${link(r.url)}</td><td class="r">${fmt(r.page_views)}</td><td>${r.design_system}</td><td>${badge(r.sgds_status)}</td></tr>`
+  ).join('');
+  
+  // Prospects
+  document.getElementById('tbProspects').innerHTML = d.prospects.map(r =>
+    `<tr><td>${r.agency}</td><td>${link(r.url)}</td><td class="r">${fmt(r.page_views)}</td><td>${r.design_system || '—'}</td></tr>`
+  ).join('');
+  
+  // Agencies
+  document.getElementById('tbAgencies').innerHTML = d.agencies.map(r =>
+    `<tr><td>${r.agency}</td><td class="r">${r.total}</td><td class="r">${r.components}</td><td class="r">${r.masthead}</td><td class="r">${r.isomer}</td><td class="r">${r.other}</td><td class="r">${fmt(r.pv)}</td></tr>`
+  ).join('');
+  
+  // Populate filters
+  const statuses = [...new Set(d.site_list.map(s => s.group))].sort();
+  const dsList = [...new Set(d.site_list.map(s => s.design_system).filter(Boolean))].sort();
+  document.getElementById('statusFilter').innerHTML = '<option value="">All statuses</option>' + statuses.map(s => `<option value="${s}">${SHORT_STATUS[s]||s}</option>`).join('');
+  document.getElementById('dsFilter').innerHTML = '<option value="">All design systems</option>' + dsList.map(s => `<option value="${s}">${s}</option>`).join('');
+  
+  renderSiteList(d.site_list);
+}
+
+function renderSiteList(list) {
+  const q = (document.getElementById('siteSearch').value || '').toLowerCase();
+  const sf = document.getElementById('statusFilter').value;
+  const df = document.getElementById('dsFilter').value;
+  let filtered = list;
+  if (q) filtered = filtered.filter(s => (s.name+s.url+s.agency).toLowerCase().includes(q));
+  if (sf) filtered = filtered.filter(s => s.group === sf);
+  if (df) filtered = filtered.filter(s => s.design_system === df);
+  document.getElementById('siteCount').textContent = `Showing ${filtered.length} of ${list.length} sites`;
+  document.getElementById('tbSites').innerHTML = filtered.slice(0, 200).map(r =>
+    `<tr><td>${r.agency}</td><td>${link(r.url)}</td><td>${badge(r.group)}</td><td>${r.design_system || '—'}</td><td class="r">${fmt(r.page_views)}</td></tr>`
+  ).join('') + (filtered.length > 200 ? `<tr><td colspan="5" style="color:var(--muted);text-align:center">…${filtered.length - 200} more rows. Narrow your search.</td></tr>` : '');
+}
+
+async function loadData(runDate) {
+  const url = runDate ? `data/runs/${runDate}.json` : 'data/latest.json';
+  const resp = await fetch(url);
+  data = await resp.json();
+  renderKPIs(data);
+  renderCharts(data);
+  renderTables(data);
+}
+
+async function init() {
+  initTabs();
+  
+  // Load runs index
+  try {
+    const idx = await (await fetch('data/runs_index.json')).json();
+    const sel = document.getElementById('runSelect');
+    sel.innerHTML = idx.map(r => `<option value="${r.date}">${r.date} (${r.sgds_any} SGDS, ${r.sgds_pv_pct}% PV)</option>`).join('');
+    sel.onchange = () => loadData(sel.value);
+  } catch(e) {}
+  
+  await loadData();
+  
+  // Wire search/filter
+  document.getElementById('siteSearch').oninput = () => renderSiteList(data.site_list);
+  document.getElementById('statusFilter').onchange = () => renderSiteList(data.site_list);
+  document.getElementById('dsFilter').onchange = () => renderSiteList(data.site_list);
+}
+
+init();
+</script>
+</body>
+</html>
