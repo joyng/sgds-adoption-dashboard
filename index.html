@@ -34,7 +34,9 @@
 
   /* KPI cards */
   .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 24px; }
-  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px;
+    cursor: pointer; transition: border-color .15s, transform .1s; }
+  .kpi:hover { border-color: var(--accent); transform: translateY(-1px); }
   .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
   .kpi-value { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
   .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -230,19 +232,19 @@ function renderKPIs(d) {
   
   const sgdsAnyPctSites = (m.sgds_any_sites / m.total_sites * 100).toFixed(1);
   document.getElementById('kpis').innerHTML = `
-    <div class="kpi"><div class="kpi-label">SGDS (components + masthead)</div>
+    <div class="kpi" onclick="drillDown('sgds-any')"><div class="kpi-label">SGDS (components + masthead)</div>
       <div class="kpi-value accent">${m.sgds_any_sites}</div>
       <div class="kpi-sub">${sgdsAnyPctSites}% of sites · ${pct(m.sgds_any_pv_pct)} of page views</div></div>
-    <div class="kpi"><div class="kpi-label">SGDS components <span style="font-size:10px;color:var(--muted);font-weight:400">(excluding masthead)</span></div>
+    <div class="kpi" onclick="drillDown('sgds-comp')"><div class="kpi-label">SGDS components <span style="font-size:10px;color:var(--muted);font-weight:400">(excluding masthead)</span></div>
       <div class="kpi-value green">${sgdsComp.sites}</div>
       <div class="kpi-sub">${sgdsComp.pct_sites}% of sites · ${sgdsComp.pct_pv}% of page views</div></div>
-    <div class="kpi"><div class="kpi-label">Isomer (OGP)</div>
+    <div class="kpi" onclick="drillDown('isomer')"><div class="kpi-label">Isomer (OGP)</div>
       <div class="kpi-value amber">${isomer.sites}</div>
       <div class="kpi-sub">${isomer.pct_sites}% of sites · ${isomer.pct_pv}% of page views</div></div>
-    <div class="kpi"><div class="kpi-label">No SGDS (other/custom)</div>
+    <div class="kpi" onclick="drillDown('no-sgds')"><div class="kpi-label">No SGDS (other/custom)</div>
       <div class="kpi-value" style="color:var(--red)">${other.sites}</div>
       <div class="kpi-sub">${other.pct_sites}% of sites · ${other.pct_pv}% of page views</div></div>
-    <div class="kpi"><div class="kpi-label">Internal GovTech DS</div>
+    <div class="kpi" onclick="drillDown('internal')"><div class="kpi-label">Internal GovTech DS</div>
       <div class="kpi-value" style="color:var(--purple)">${d.internal_ds.length}</div>
       <div class="kpi-sub">sites using Flagship, GatherSG, DXD, etc.</div></div>
   `;
@@ -331,8 +333,10 @@ function renderSiteList(list) {
   const sf = document.getElementById('statusFilter').value;
   const df = document.getElementById('dsFilter').value;
   let filtered = list;
+  // Apply drill-down filter if active
+  if (window._drillFilter && !sf) filtered = filtered.filter(s => window._drillFilter.includes(s.group));
   if (q) filtered = filtered.filter(s => (s.name+s.url+s.agency).toLowerCase().includes(q));
-  if (sf) filtered = filtered.filter(s => s.group === sf);
+  if (sf) { filtered = filtered.filter(s => s.group === sf); window._drillFilter = null; }
   if (df) filtered = filtered.filter(s => s.design_system === df);
   document.getElementById('siteCount').textContent = `Showing ${filtered.length} of ${list.length} sites`;
   document.getElementById('tbSites').innerHTML = filtered.slice(0, 200).map(r =>
@@ -347,6 +351,61 @@ async function loadData(runDate) {
   renderKPIs(data);
   renderCharts(data);
   renderTables(data);
+}
+
+function switchTab(tabId) {
+  const bar = document.getElementById('tabBar');
+  bar.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  const idx = TABS.findIndex(t => t.id === tabId);
+  if (idx >= 0) bar.children[idx].classList.add('active');
+  document.getElementById('panel-' + tabId).classList.add('active');
+}
+
+function drillDown(key) {
+  const statusMap = {
+    'sgds-any': ['SGDS components', 'SGDS masthead only'],
+    'sgds-comp': ['SGDS components'],
+    'isomer': ['No SGDS - Isomer (OGP)'],
+    'no-sgds': ['No SGDS - other/custom'],
+  };
+  
+  if (key === 'internal') {
+    // Go to Competitors tab and scroll to Internal DS table
+    switchTab('competitors');
+    document.getElementById('tbInternal').closest('.table-card').scrollIntoView({behavior: 'smooth', block: 'start'});
+    return;
+  }
+  
+  // Go to All Sites tab with the right status filter
+  switchTab('sites');
+  const statuses = statusMap[key];
+  if (statuses) {
+    const sel = document.getElementById('statusFilter');
+    if (statuses.length === 1) {
+      sel.value = statuses[0];
+    } else {
+      // Multi-status: clear filter and use search
+      sel.value = '';
+    }
+    document.getElementById('siteSearch').value = '';
+    document.getElementById('dsFilter').value = '';
+    
+    // For multi-status (sgds-any), we need custom filtering
+    if (statuses.length > 1) {
+      const filtered = data.site_list.filter(s => statuses.includes(s.group));
+      document.getElementById('siteCount').textContent = `Showing ${filtered.length} of ${data.site_list.length} sites`;
+      document.getElementById('tbSites').innerHTML = filtered.slice(0, 200).map(r =>
+        `<tr><td>${r.agency}</td><td>${link(r.url)}</td><td>${badge(r.group)}</td><td>${r.design_system || '—'}</td><td class="r">${fmt(r.page_views)}</td></tr>`
+      ).join('') + (filtered.length > 200 ? `<tr><td colspan="5" style="color:var(--muted);text-align:center">…${filtered.length - 200} more rows. Narrow your search.</td></tr>` : '');
+      // Store the active drill-down so search still works within it
+      window._drillFilter = statuses;
+    } else {
+      window._drillFilter = null;
+      renderSiteList(data.site_list);
+    }
+  }
+  document.getElementById('panel-sites').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 async function init() {
