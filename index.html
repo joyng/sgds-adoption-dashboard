@@ -228,13 +228,14 @@ function renderKPIs(d) {
   const isomer = d.status_summary.find(s => s.status === 'No SGDS - Isomer (OGP)');
   const other = d.status_summary.find(s => s.status === 'No SGDS - other/custom');
   
+  const sgdsAnyPctSites = (m.sgds_any_sites / m.total_sites * 100).toFixed(1);
   document.getElementById('kpis').innerHTML = `
     <div class="kpi"><div class="kpi-label">SGDS (components + masthead)</div>
       <div class="kpi-value accent">${m.sgds_any_sites}</div>
-      <div class="kpi-sub">${pct(m.sgds_any_pv_pct)} of page views</div></div>
-    <div class="kpi"><div class="kpi-label">SGDS components</div>
+      <div class="kpi-sub">${sgdsAnyPctSites}% of sites · ${pct(m.sgds_any_pv_pct)} of page views</div></div>
+    <div class="kpi"><div class="kpi-label">SGDS components <span style="font-size:10px;color:var(--muted);font-weight:400">(excluding masthead)</span></div>
       <div class="kpi-value green">${sgdsComp.sites}</div>
-      <div class="kpi-sub">${pct(sgdsComp.pct_pv)} of page views</div></div>
+      <div class="kpi-sub">${pct(sgdsComp.pct_sites)}% of sites · ${pct(sgdsComp.pct_pv)} of page views</div></div>
     <div class="kpi"><div class="kpi-label">Isomer (OGP)</div>
       <div class="kpi-value amber">${isomer.sites}</div>
       <div class="kpi-sub">${pct(isomer.pct_sites)}% of sites, ${pct(isomer.pct_pv)} PV</div></div>
